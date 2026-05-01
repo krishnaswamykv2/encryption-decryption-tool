@@ -1,0 +1,106 @@
+#root {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 2rem;
+  text-align: center;
+}
+
+.app {
+  background-color: #1a1a2e;
+  border-radius: 12px;
+  padding: 2rem;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+  max-width: 500px;
+  margin: 0 auto;
+}
+
+.app h1 {
+  color: #fff;
+  margin-bottom: 0.5rem;
+  font-size: 2rem;
+}
+
+.app p {
+  color: #8b8b9f;
+  margin-bottom: 2rem;
+}
+
+.file-input-section {
+  margin-bottom: 1.5rem;
+}
+
+.file-input-section button {
+  background-color: #16213e;
+  border: 2px solid #0f4c75;
+  color: #fff;
+  padding: 0.75rem 1.5rem;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 1rem;
+  transition: all 0.3s ease;
+}
+
+.file-input-section button:hover {
+  background-color: #0f4c75;
+  border-color: #3282b8;
+}
+
+.file-input-section p {
+  margin-top: 0.75rem;
+  color: #3282b8;
+  font-size: 0.9rem;
+}
+
+.password-section {
+  margin-bottom: 1.5rem;
+}
+
+.password-section input {
+  width: 100%;
+  padding: 0.75rem;
+  background-color: #16213e;
+  border: 2px solid #0f4c75;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 1rem;
+  box-sizing: border-box;
+}
+
+.password-section input::placeholder {
+  color: #8b8b9f;
+}
+
+.password-section input:focus {
+  outline: none;
+  border-color: #3282b8;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+}
+
+.action-buttons button {
+  flex: 1;
+  background-color: #0f4c75;
+  border: none;
+  color: #fff;
+  padding: 0.75rem 1.5rem;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 1rem;
+  transition: all 0.3s ease;
+}
+
+.action-buttons button:hover:not(:disabled) {
+  background-color: #3282b8;
+  transform: translateY(-2px);
+}
+
+.action-buttons button:disabled {
+  background-color: #2a2a3e;
+  color: #666;
+  cursor: not-allowed;
+  transform: none;
+}

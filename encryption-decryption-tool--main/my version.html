@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>File Encryptor & Decryptor</title>
+    <!-- Tailwind CSS CDN for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter font from Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 flex items-center justify-center min-h-screen p-4">
+    <div class="bg-gray-800 p-8 rounded-2xl shadow-2xl max-w-lg w-full transform transition-all duration-300 hover:scale-105">
+        <header class="text-center mb-6">
+            <h1 class="text-3xl font-bold mb-2 text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-600">
+                File Encryptor & Decryptor
+            </h1>
+            <p class="text-sm text-gray-400">Secure your files with AES-GCM encryption right in your browser.</p>
+        </header>
+
+        <main class="space-y-6">
+            <div>
+                <label for="fileInput" class="block text-sm font-medium text-gray-300 mb-2">Select a file</label>
+                <input type="file" id="fileInput" class="w-full text-sm text-gray-300
+                    file:mr-4 file:py-2 file:px-4
+                    file:rounded-full file:border-0
+                    file:text-sm file:font-semibold
+                    file:bg-purple-500 file:text-white
+                    hover:file:bg-purple-600
+                    cursor-pointer transition duration-300
+                ">
+            </div>
+
+            <div>
+                <label for="passphraseInput" class="block text-sm font-medium text-gray-300 mb-2">Passphrase</label>
+                <input type="password" id="passphraseInput" placeholder="Enter a secure passphrase" class="w-full px-4 py-2 rounded-xl bg-gray-700 text-gray-100 border border-gray-600 focus:outline-none focus:ring-2 focus:ring-purple-500 transition duration-300">
+            </div>
+
+            <div class="flex flex-col sm:flex-row space-y-4 sm:space-y-0 sm:space-x-4">
+                <button id="encryptButton" class="w-full px-6 py-3 rounded-xl font-bold text-white bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 transition duration-300 shadow-lg transform hover:scale-105">
+                    Encrypt File
+                </button>
+                <button id="decryptButton" class="w-full px-6 py-3 rounded-xl font-bold text-white bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 transition duration-300 shadow-lg transform hover:scale-105">
+                    Decrypt File
+                </button>
+            </div>
+            
+            <button id="generatePassphraseButton" class="w-full px-6 py-3 mt-4 rounded-xl font-bold text-white bg-gradient-to-r from-gray-500 to-gray-600 hover:from-gray-600 hover:to-gray-700 transition duration-300 shadow-lg transform hover:scale-105">
+                Generate Passphrase with AI
+            </button>
+
+            <div id="statusMessage" class="text-center p-4 rounded-xl bg-gray-700 text-sm">
+                Awaiting your command...
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Set up references to the DOM elements
+        const fileInput = document.getElementById('fileInput');
+        const passphraseInput = document.getElementById('passphraseInput');
+        const encryptButton = document.getElementById('encryptButton');
+        const decryptButton = document.getElementById('decryptButton');
+        const generatePassphraseButton = document.getElementById('generatePassphraseButton');
+        const statusMessage = document.getElementById('statusMessage');
+
+        // Function to update the status message
+        function updateStatus(message, isError = false) {
+            statusMessage.textContent = message;
+            statusMessage.className = `text-center p-4 rounded-xl bg-gray-700 text-sm ${isError ? 'text-red-400' : 'text-green-400'}`;
+        }
+
+        // Asynchronous function to derive a cryptographic key from a passphrase
+        // using the SHA-256 hashing algorithm.
+        async function getKeyFromPassphrase(passphrase) {
+            const encoder = new TextEncoder();
+            const data = encoder.encode(passphrase);
+            const keyMaterial = await crypto.subtle.importKey(
+                'raw',
+                data,
+                { name: 'PBKDF2' },
+                false,
+                ['deriveKey']
+            );
+
+            // Derive the key using PBKDF2 with a salt and iterations
+            const salt = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]); // A static salt for this demo
+            const derivedKey = await crypto.subtle.deriveKey(
+                {
+                    name: 'PBKDF2',
+                    salt: salt,
+                    iterations: 100000,
+                    hash: 'SHA-256',
+                },
+                keyMaterial,
+                { name: 'AES-GCM', length: 256 },
+                true, // Make key extractable for potential export
+                ['encrypt', 'decrypt']
+            );
+            return derivedKey;
+        }
+
+        // Asynchronous function to encrypt a file
+        encryptButton.addEventListener('click', async () => {
+            const file = fileInput.files[0];
+            const passphrase = passphraseInput.value;
+
+            if (!file || !passphrase) {
+                updateStatus('Please select a file and enter a passphrase.', true);
+                return;
+            }
+
+            try {
+                updateStatus('Encrypting...', false);
+
+                // 1. Generate the key from the passphrase
+                const key = await getKeyFromPassphrase(passphrase);
+
+                // 2. Generate a unique Initialization Vector (IV) for AES-GCM
+                const iv = crypto.getRandomValues(new Uint8Array(16));
+
+                // 3. Read the file content as an ArrayBuffer
+                const buffer = await file.arrayBuffer();
+
+                // 4. Encrypt the file data using the key and IV
+                const encrypted = await crypto.subtle.encrypt(
+                    {
+                        name: 'AES-GCM',
+                        iv: iv,
+                    },
+                    key,
+                    buffer
+                );
+
+                // 5. Combine the IV and the encrypted data into a single array buffer
+                // The IV is required for decryption, so we prepend it to the encrypted data.
+                const encryptedDataWithIv = new Uint8Array(iv.length + encrypted.byteLength);
+                encryptedDataWithIv.set(iv);
+                encryptedDataWithIv.set(new Uint8Array(encrypted), iv.length);
+
+                // 6. Create a Blob and a download link for the encrypted file
+                const encryptedBlob = new Blob([encryptedDataWithIv]);
+                const filename = file.name + '.enc';
+                const downloadLink = document.createElement('a');
+                downloadLink.href = URL.createObjectURL(encryptedBlob);
+                downloadLink.download = filename;
+                downloadLink.click();
+
+                updateStatus('Encryption successful! File ready for download.', false);
+
+            } catch (error) {
+                console.error(error);
+                updateStatus('Encryption failed. Please check the passphrase.', true);
+            }
+        });
+
+        // Asynchronous function to decrypt a file
+        decryptButton.addEventListener('click', async () => {
+            const file = fileInput.files[0];
+            const passphrase = passphraseInput.value;
+
+            if (!file || !passphrase) {
+                updateStatus('Please select a file and enter a passphrase.', true);
+                return;
+            }
+
+            try {
+                updateStatus('Decrypting...', false);
+
+                // 1. Generate the key from the passphrase
+                const key = await getKeyFromPassphrase(passphrase);
+
+                // 2. Read the encrypted file content as an ArrayBuffer
+                const buffer = await file.arrayBuffer();
+
+                // 3. Extract the IV (first 16 bytes) and the encrypted data from the buffer
+                const iv = new Uint8Array(buffer.slice(0, 16));
+                const encryptedData = new Uint8Array(buffer.slice(16));
+
+                // 4. Decrypt the data using the key and extracted IV
+                const decrypted = await crypto.subtle.decrypt(
+                    {
+                        name: 'AES-GCM',
+                        iv: iv,
+                    },
+                    key,
+                    encryptedData
+                );
+
+                // 5. Create a Blob and a download link for the decrypted file
+                const decryptedBlob = new Blob([decrypted]);
+                const filename = file.name.replace(/\.enc$/, ''); // Remove .enc extension
+                const downloadLink = document.createElement('a');
+                downloadLink.href = URL.createObjectURL(decryptedBlob);
+                downloadLink.download = filename;
+                downloadLink.click();
+
+                updateStatus('Decryption successful! File ready for download.', false);
+
+            } catch (error) {
+                console.error(error);
+                updateStatus('Decryption failed. Incorrect passphrase or corrupted file.', true);
+            }
+        });
+
+        // Asynchronous function to generate a passphrase using the Gemini API
+        generatePassphraseButton.addEventListener('click', async () => {
+            updateStatus('Generating a secure passphrase...', false);
+            generatePassphraseButton.disabled = true;
+
+            try {
+                const userPrompt = "Generate a very secure and random passphrase. The passphrase should be at least 20 characters long and include a mix of uppercase letters, lowercase letters, numbers, and special symbols. Provide only the passphrase, with no additional text or explanation.";
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+                const payload = {
+                    contents: [{ parts: [{ text: userPrompt }] }],
+                    tools: [{ "google_search": {} }],
+                };
+
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`API response error: ${response.status} ${response.statusText}`);
+                }
+
+                const result = await response.json();
+                const passphrase = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                if (passphrase) {
+                    passphraseInput.value = passphrase;
+                    updateStatus('Passphrase generated successfully!', false);
+                } else {
+                    throw new Error('Could not get a passphrase from the API response.');
+                }
+
+            } catch (error) {
+                console.error("Error generating passphrase:", error);
+                updateStatus('Failed to generate passphrase. Please try again.', true);
+            } finally {
+                generatePassphraseButton.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
